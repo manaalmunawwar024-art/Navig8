@@ -1,0 +1,110 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum Role {
+  MAIN_PLATFORM_ADMIN
+  UNIVERSITY_ADMIN
+  FACULTY_ADMIN
+  DEPARTMENT_ADMIN
+  LECTURER
+  STUDENT
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+
+model University {
+  id        Int        @id @default(autoincrement())
+  name      String
+  code      String     @unique
+  faculties Faculty[]
+  resources Resource[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  users User[]
+}
+
+model Faculty {
+  id           Int          @id @default(autoincrement())
+  name         String
+  universityId Int
+  university   University   @relation(fields: [universityId], references: [id])
+  departments  Department[]
+  resources    Resource[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([universityId, name])
+  users User[]
+}
+
+model Department {
+  id        Int        @id @default(autoincrement())
+  name      String
+  facultyId Int
+  faculty   Faculty    @relation(fields: [facultyId], references: [id])
+  resources Resource[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([facultyId, name])
+  users User[]
+}
+
+model Resource {
+  id           Int    @id @default(autoincrement())
+  name         String
+  type         String
+  location     String
+  universityId Int?
+  facultyId    Int?
+  departmentId Int?
+
+  university University? @relation(fields: [universityId], references: [id])
+  faculty    Faculty?    @relation(fields: [facultyId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+model User {
+  id           Int        @id @default(autoincrement())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(STUDENT)
+  status       UserStatus @default(PENDING)
+
+  universityId Int?
+  facultyId    Int?
+  departmentId Int?
+
+  university University? @relation(fields: [universityId], references: [id])
+  faculty    Faculty?    @relation(fields: [facultyId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
