@@ -20,3 +20,21 @@ export function createUser (data:{
         data
     })
 }
+
+export function findUserById(id: number) {
+  return prisma.user.findUnique({
+    where: {
+      id: id,
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      status: true,
+      universityId: true,
+      facultyId: true,
+      departmentId: true,
+    },
+  });
+}

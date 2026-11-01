@@ -39,6 +39,7 @@ app.use(
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
+    rolling: false,
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

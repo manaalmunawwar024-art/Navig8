@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import { findUserByEmail , createUser  } from "../repositories/user.repository";
+import { findUserByEmail , createUser , findUserById  } from "../repositories/user.repository";
 
 export function findUserByEmailService(email: string) {
     return findUserByEmail(email)
@@ -58,4 +58,8 @@ export async function verifyLoginCredentialsService(
   }
 
   return user;
+}
+
+export function findUserByIdService ( id:number) {
+    return findUserById(id);
 }

@@ -27,14 +27,79 @@ export async function loginController(
     });
   }
 
+  req.session.regenerate((error) => {
+  if (error) {
+    return next(error);
+  }
+
+  req.session.userId = user.id;
+
+  req.session.save((saveError) => {
+    if (saveError) {
+      return next(saveError);
+    }
+
+    return res.status(200).json({
+      message: 'Login successful',
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+      },
+    });
+  });
+});;
+}
+
+
+
+export function getCurrentUserController(
+  req: Request,
+  res: Response
+) {
+  const user = req.authenticatedUser;
+
+  if (!user) {
+    return res.status(401).json({
+      message: 'Authentication required',
+    });
+  }
+
   return res.status(200).json({
-    message: 'Credentials verified successfully',
     user: {
       id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
       status: user.status,
+      universityId: user.universityId,
+      facultyId: user.facultyId,
+      departmentId: user.departmentId,
     },
+  });
+}
+
+export function logoutController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  req.session.destroy((error) => {
+    if (error) {
+      return next(error);
+    }
+
+    res.clearCookie('connect.sid', {
+      path: '/',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+    });
+
+    return res.status(200).json({
+      message: 'Logout successful',
+    });
   });
 }
