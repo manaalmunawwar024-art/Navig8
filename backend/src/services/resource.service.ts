@@ -1,38 +1,60 @@
-import { getAllResources,createResource,getResourceById,updateResource , deletedResource } from "../repositories/resource.repository";
+import { getAllResources,createResource,getResourceById,updateResource , archiveResource, validateResourceOwnership } from "../repositories/resource.repository";
+import type { ResourceAccessScope } from '../types/resource.types';
 
-
-export function getAllResourcesService(type?: string){
-    return getAllResources(type);
+export function getAllResourcesService(
+    scope: ResourceAccessScope,
+    type?: string
+) {
+    return getAllResources(scope, type);
 }
 
 
-export function getAllResourceByIDService(id: number){
-    return getResourceById(id);
+export function getAllResourceByIDService(
+    id: number,
+    scope: ResourceAccessScope
+) {
+    return getResourceById(id, scope);
 }
 
 
-export function createResourceService (data: {
-    name:string;
-    type:string;
-    location:string;
+export async function createResourceService(data: {
+    name: string;
+    type: string;
+    location: string;
+    universityId: number;
+    facultyId?: number | null;
+    departmentId?: number | null;
+}) {
+    const ownershipIsValid = await validateResourceOwnership(
+        data.universityId,
+        data.facultyId,
+        data.departmentId
+    );
 
-}){
-    return createResource(data)
+    if (!ownershipIsValid) {
+        return null;
+    }
+
+    return createResource(data);
 }
 
 export function updateResourceService(
     id : number,
+    scope: ResourceAccessScope,
     data :{
         name?: string;
         type?: string;
         location?:string;
     }
 ){
-    return updateResource(id , data);
+    return updateResource(id ,scope,  data);
 }
 
-export function deletedResourceservice (id: number) {
-    return deletedResource(id);
+export function archiveResourceService(
+    id: number,
+    scope: ResourceAccessScope
+) {
+    return archiveResource(id, scope);
 }
 
 

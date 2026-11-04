@@ -30,6 +30,7 @@ const PgSessionStore = connectPgSimple(session);
 
 const sessionStore = new PgSessionStore({
   pool: pgPool,
+  schemaName: 'app_sessions',
   createTableIfMissing: true,
 });
 

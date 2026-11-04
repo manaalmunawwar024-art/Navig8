@@ -31,6 +31,12 @@ enum UserStatus {
   REJECTED
 }
 
+enum ResourceStatus {
+  ACTIVE
+  OUT_OF_SERVICE
+  ARCHIVED
+}
+
 
 model University {
   id        Int        @id @default(autoincrement())
@@ -75,6 +81,7 @@ model Resource {
   name         String
   type         String
   location     String
+  status ResourceStatus @default(ACTIVE)
   universityId Int?
   facultyId    Int?
   departmentId Int?
