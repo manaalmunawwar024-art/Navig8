@@ -1,4 +1,5 @@
-import { getAllResources,createResource,getResourceById,updateResource , archiveResource, validateResourceOwnership } from "../repositories/resource.repository";
+import { getAllResources,createResource,getResourceById,updateResource , archiveResource } from "../repositories/resource.repository";
+import {validateOrganizationHierarchy} from '../repositories/organization.repository';
 import type { ResourceAccessScope } from '../types/resource.types';
 
 export function getAllResourcesService(
@@ -25,7 +26,7 @@ export async function createResourceService(data: {
     facultyId?: number | null;
     departmentId?: number | null;
 }) {
-    const ownershipIsValid = await validateResourceOwnership(
+    const ownershipIsValid = await validateOrganizationHierarchy(
         data.universityId,
         data.facultyId,
         data.departmentId

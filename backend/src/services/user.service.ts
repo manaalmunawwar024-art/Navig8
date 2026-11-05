@@ -1,5 +1,7 @@
 import bcrypt from 'bcrypt';
-import { findUserByEmail , createUser , findUserById  } from "../repositories/user.repository";
+import { findUserByEmail , createUser , findUserById , findPendingRegistrationsForScope , reviewPendingRegistration } from "../repositories/user.repository";
+import {validateOrganizationHierarchy} from '../repositories/organization.repository';
+import type { Role } from '../generated/prisma/client';
 
 export function findUserByEmailService(email: string) {
     return findUserByEmail(email)
@@ -10,8 +12,8 @@ type CreateUserInput ={
     email: string,
     password: string,
     requestedRole: 'STUDENT' | 'LECTURER';
-    universityId?: number,
-    facultyId?: number,
+    universityId: number,
+    facultyId: number,
     departmentId?: number
 };
 
@@ -22,6 +24,24 @@ export async function createUserService(data:CreateUserInput) {
     ) {
         throw new Error('Invalid registration role');
     }
+
+    if (
+    !Number.isInteger(data.universityId) ||
+    !Number.isInteger(data.facultyId)
+    ) {
+        return null;
+    }
+
+    const organizationIsValid = await validateOrganizationHierarchy(
+        data.universityId,
+        data.facultyId,
+        data.departmentId
+    );
+
+    if (!organizationIsValid) {
+        return null;
+    }
+
     const passwordHash = await bcrypt.hash(data.password, 12);
 
     return createUser({
@@ -62,4 +82,29 @@ export async function verifyLoginCredentialsService(
 
 export function findUserByIdService ( id:number) {
     return findUserById(id);
+}
+
+type PendingRegistrationScope = {
+    role: Role;
+    universityId: number;
+    facultyId: number | null;
+    departmentId: number | null;
+};
+
+export function findPendingRegistrationsService(
+    scope: PendingRegistrationScope
+) {
+    return findPendingRegistrationsForScope(scope);
+}
+
+export function reviewPendingRegistrationService(
+    registrationId: number,
+    scope: PendingRegistrationScope,
+    newStatus: 'ACTIVE' | 'REJECTED'
+) {
+    return reviewPendingRegistration(
+        registrationId,
+        scope,
+        newStatus
+    );
 }

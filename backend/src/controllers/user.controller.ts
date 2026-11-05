@@ -1,5 +1,5 @@
 import type { Request , Response} from 'express'
-import { createUserService, findUserByEmailService } from '../services/user.service'
+import { createUserService, findUserByEmailService , findPendingRegistrationsService , reviewPendingRegistrationService } from '../services/user.service'
 
 export async function findUserByEmailController(
     req: Request,
@@ -60,13 +60,24 @@ export async function createUserController(
         });
     }
     if (
-        universityId !== undefined && !Number.isInteger(universityId) ||
-        facultyId !== undefined && !Number.isInteger(facultyId) ||
-        departmentId !== undefined && !Number.isInteger(departmentId)
+        typeof universityId !== 'number' ||
+        !Number.isInteger(universityId) ||
+
+        typeof facultyId !== 'number' ||
+        !Number.isInteger(facultyId) ||
+
+        (
+            departmentId !== undefined &&
+            departmentId !== null &&
+            (
+                typeof departmentId !== 'number' ||
+                !Number.isInteger(departmentId)
+            )
+        )
     ) {
         return res.status(400).json({
-        message: 'Organizational IDs must be integers',
-         });
+            message: 'University ID and Faculty ID are required. Department ID must be an integer when provided.'
+        });
     }
 
       const user = await createUserService({
@@ -79,6 +90,12 @@ export async function createUserController(
         departmentId,
     });
 
+    if (!user) {
+    return res.status(400).json({
+        message: 'Invalid university, faculty, or department selection'
+    });
+}
+
     return res.status(201).json({
         id: user.id,
         name: user.name,
@@ -88,4 +105,145 @@ export async function createUserController(
     });
 
    
+}
+
+export async function getPendingRegistrationsController(
+    req: Request,
+    res: Response
+) {
+    const user = req.authenticatedUser;
+
+    if (!user) {
+        return res.status(401).json({
+            message: 'Authentication required'
+        });
+    }
+
+    if (user.universityId === null) {
+        return res.status(403).json({
+            message: 'University assignment is missing'
+        });
+    }
+
+    const scope = {
+        role: user.role,
+        universityId: user.universityId,
+        facultyId: user.facultyId,
+        departmentId: user.departmentId
+    };
+
+    const registrations = await findPendingRegistrationsService(scope);
+
+    return res.status(200).json({
+        count: registrations.length,
+        registrations
+    });
+}
+
+export async function approvePendingRegistrationController(
+    req: Request,
+    res: Response
+) {
+    const registrationId = Number(req.params.id);
+
+    if (
+        !Number.isInteger(registrationId) ||
+        registrationId <= 0
+    ) {
+        return res.status(400).json({
+            message: 'Invalid registration ID'
+        });
+    }
+
+    const user = req.authenticatedUser;
+
+    if (!user) {
+        return res.status(401).json({
+            message: 'Authentication required'
+        });
+    }
+
+    if (user.universityId === null) {
+        return res.status(403).json({
+            message: 'University assignment is missing'
+        });
+    }
+
+    const scope = {
+        role: user.role,
+        universityId: user.universityId,
+        facultyId: user.facultyId,
+        departmentId: user.departmentId
+    };
+
+    const registration = await reviewPendingRegistrationService(
+        registrationId,
+        scope,
+        'ACTIVE'
+    );
+
+    if (!registration) {
+        return res.status(404).json({
+            message: 'Pending registration not found'
+        });
+    }
+
+    return res.status(200).json({
+        message: 'Registration approved successfully',
+        registration
+    });
+}
+
+export async function rejectPendingRegistrationController(
+    req: Request,
+    res: Response
+) {
+    const registrationId = Number(req.params.id);
+
+    if (
+        !Number.isInteger(registrationId) ||
+        registrationId <= 0
+    ) {
+        return res.status(400).json({
+            message: 'Invalid registration ID'
+        });
+    }
+
+    const user = req.authenticatedUser;
+
+    if (!user) {
+        return res.status(401).json({
+            message: 'Authentication required'
+        });
+    }
+
+    if (user.universityId === null) {
+        return res.status(403).json({
+            message: 'University assignment is missing'
+        });
+    }
+
+    const scope = {
+        role: user.role,
+        universityId: user.universityId,
+        facultyId: user.facultyId,
+        departmentId: user.departmentId
+    };
+
+    const registration = await reviewPendingRegistrationService(
+        registrationId,
+        scope,
+        'REJECTED'
+    );
+
+    if (!registration) {
+        return res.status(404).json({
+            message: 'Pending registration not found'
+        });
+    }
+
+    return res.status(200).json({
+        message: 'Registration rejected successfully',
+        registration
+    });
 }
