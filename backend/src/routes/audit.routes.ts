@@ -10,6 +10,7 @@ router.get(
     '/',
     authenticateUser,
     authorizeRoles(
+        'MAIN_PLATFORM_ADMIN',
         'UNIVERSITY_ADMIN',
         'FACULTY_ADMIN',
         'DEPARTMENT_ADMIN'

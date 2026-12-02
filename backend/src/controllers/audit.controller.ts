@@ -32,7 +32,7 @@ export async function getAuditEventsController(
         });
     }
 
-    if (user.universityId === null) {
+    if (user.role !== 'MAIN_PLATFORM_ADMIN' && user.universityId === null) {
         return res.status(403).json({
             message: 'University assignment is missing'
         });

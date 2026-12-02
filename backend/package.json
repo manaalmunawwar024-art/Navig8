@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "typecheck": "tsc --noEmit",
+    "seed:demo": "tsx scripts/seed-demo.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

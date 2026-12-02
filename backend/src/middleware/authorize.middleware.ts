@@ -47,8 +47,11 @@ export function enforceUniversityScope(
   }
 
   if (
-    user.role !== 'UNIVERSITY_ADMIN' ||
-    user.universityId !== universityId
+    user.role !== 'MAIN_PLATFORM_ADMIN' &&
+    (
+      user.role !== 'UNIVERSITY_ADMIN' ||
+      user.universityId !== universityId
+    )
   ) {
     return res.status(403).json({
       message: 'You cannot manage this university'
@@ -80,8 +83,11 @@ export function enforceFacultyScope(
   }
 
   if (
-    user.role !== 'FACULTY_ADMIN' ||
-    user.facultyId !== facultyId
+    user.role !== 'MAIN_PLATFORM_ADMIN' &&
+    (
+      user.role !== 'FACULTY_ADMIN' ||
+      user.facultyId !== facultyId
+    )
   ) {
     return res.status(403).json({
       message: 'You cannot manage this faculty'

@@ -7,6 +7,26 @@ export function findUserByEmail (email: string) {
     })
 }
 
+export function findAllUsersForPlatform() {
+    return prisma.user.findMany({
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            status: true,
+            universityId: true,
+            facultyId: true,
+            departmentId: true,
+            createdAt: true,
+            university: { select: { name: true } },
+            faculty: { select: { name: true } },
+            department: { select: { name: true } }
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
+    });
+}
+
 export function createUser (data:{
     name: string,
     email: string,
@@ -16,8 +36,23 @@ export function createUser (data:{
     facultyId?: number,
     departmentId?: number
 }){
-    return prisma.user.create({
-        data
+    return prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({ data });
+        await tx.auditEvent.create({
+            data: {
+                action: 'USER_REGISTERED',
+                actorUserId: user.id,
+                targetUserId: user.id,
+                entityType: 'USER',
+                entityId: user.id,
+                details: {
+                    previousStatus: null,
+                    newStatus: user.status,
+                    role: user.role
+                }
+            }
+        });
+        return user;
     })
 }
 
@@ -44,7 +79,7 @@ export function findUserById(id: number) {
 export async function findPendingRegistrationsForScope(
     scope: {
         role: Role;
-        universityId: number;
+        universityId: number | null;
         facultyId: number | null;
         departmentId: number | null;
     }
@@ -53,31 +88,38 @@ export async function findPendingRegistrationsForScope(
         status: 'PENDING',
         role: {
             in: ['STUDENT', 'LECTURER']
-        },
-        universityId: scope.universityId,
-
+        }
     };
 
     switch (scope.role) {
-
+        case 'MAIN_PLATFORM_ADMIN':
+            break;
+        case 'UNIVERSITY_ADMIN':
+            if (scope.universityId === null) {
+                return [];
+            }
+            where.universityId = scope.universityId;
+            break;
 
         case 'FACULTY_ADMIN':
-            if (scope.facultyId === null) {
+            if (scope.universityId === null || scope.facultyId === null) {
                 return [];
             }
 
+            where.universityId = scope.universityId;
             where.facultyId = scope.facultyId;
-            where.departmentId = null;
             break;
 
         case 'DEPARTMENT_ADMIN':
             if (
+                scope.universityId === null ||
                 scope.facultyId === null ||
                 scope.departmentId === null
             ) {
                 return [];
             }
 
+            where.universityId = scope.universityId;
             where.facultyId = scope.facultyId;
             where.departmentId = scope.departmentId;
             break;
@@ -97,7 +139,10 @@ export async function findPendingRegistrationsForScope(
             universityId: true,
             facultyId: true,
             departmentId: true,
-            createdAt: true
+            createdAt: true,
+            university: { select: { name: true } },
+            faculty: { select: { name: true } },
+            department: { select: { name: true } }
         },
         orderBy: {
             createdAt: 'asc'
@@ -109,7 +154,7 @@ export async function reviewPendingRegistration(
     registrationId: number,
     scope: {
         role: Role;
-        universityId: number;
+        universityId: number | null;
         facultyId: number | null;
         departmentId: number | null;
     },
@@ -121,28 +166,37 @@ export async function reviewPendingRegistration(
         status: 'PENDING',
         role: {
             in: ['STUDENT', 'LECTURER']
-        },
-        universityId: scope.universityId
+        }
     };
 
     switch (scope.role) {
+        case 'MAIN_PLATFORM_ADMIN':
+            break;
+        case 'UNIVERSITY_ADMIN':
+            if (scope.universityId === null) {
+                return null;
+            }
+            where.universityId = scope.universityId;
+            break;
         case 'FACULTY_ADMIN':
-            if (scope.facultyId === null) {
+            if (scope.universityId === null || scope.facultyId === null) {
                 return null;
             }
 
+            where.universityId = scope.universityId;
             where.facultyId = scope.facultyId;
-            where.departmentId = null;
             break;
 
         case 'DEPARTMENT_ADMIN':
             if (
+                scope.universityId === null ||
                 scope.facultyId === null ||
                 scope.departmentId === null
             ) {
                 return null;
             }
 
+            where.universityId = scope.universityId;
             where.facultyId = scope.facultyId;
             where.departmentId = scope.departmentId;
             break;

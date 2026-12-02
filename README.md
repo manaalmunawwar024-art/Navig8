@@ -1,197 +1,174 @@
-
 # Navig8 Core
 
-**A Multi-University Resource Discovery and Asset Lifecycle Management Platform**
+Navig8 is a full-stack university resource and organizational management platform. It supports hierarchical universities, faculties, departments, session-authenticated users, role-based resource management, registration approval, resource lifecycle auditing, and administrative audit history.
 
-Navig8 Core is a configurable, API-first platform designed to help universities manage, discover, access, and maintain their resources through a centralized system.
+## Technology
 
-The initial implementation targets the Faculty of Engineering, University of Sri Jayewardenepura, with an architecture designed to support multiple universities.
+- Frontend: React 19, TypeScript, Vite, React Router
+- Backend: Node.js, Express 5, TypeScript
+- Database: PostgreSQL
+- ORM: Prisma 6.19.3
+- Authentication: HTTP-only Express sessions with `connect-pg-simple`
+- Passwords: bcrypt
 
-## 🎯 Project Objectives
-
-- Centralize university resource discovery and management.
-- Support hierarchical university, faculty, and department administration.
-- Provide secure, role-based access to resources and platform features.
-- Improve resource booking, access requests, and maintenance workflows.
-- Support future integration with external applications through REST APIs.
-
-## ✨ Core Features
-
-### Organization Management
-- University management.
-- Faculty management.
-- Department management.
-- Hierarchical organizational relationships.
-
-### User Management
-- Student and lecturer self-registration.
-- Administrator approval of registration requests.
-- Role-based user management.
-- Account status management.
-
-### Resource Management
-- Create, update, discover, and manage resources.
-- Organize resources by university, faculty, and department.
-- Support configurable resource categories and attributes.
-
-### Resource Lifecycle Management
-- Resource access requests and booking.
-- Fault reporting.
-- Maintenance tracking.
-- Resource availability and usage history.
-
-## 👥 User Roles
-
-Navig8 supports the following roles:
-
-1. Main Platform Administrator
-2. University Administrator
-3. Faculty Administrator
-4. Department Administrator
-5. Lecturer
-6. Student
-
-Access permissions are enforced by the backend according to user roles and organizational scope.
-
-## 🛠️ Technology Stack
-
-| Component | Technology |
-|---|---|
-| Frontend | React, TypeScript, Tailwind CSS |
-| Backend | Node.js, Express.js, TypeScript |
-| Database | PostgreSQL |
-| ORM | Prisma |
-| API Testing | Postman |
-| Version Control | Git and GitHub |
-
-The frontend and backend are developed as separate applications and integrated through REST APIs.
-
-## 🏗️ Project Structure
+## Structure
 
 ```text
-Navig8-Core/
-│
-├── backend/
-│   ├── prisma/
-│   │   ├── migrations/
-│   │   └── schema.prisma
-│   │
-│   ├── src/
-│   │   ├── controllers/
-│   │   ├── lib/
-│   │   ├── middleware/
-│   │   ├── repositories/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   └── types/
-│   │
-│   ├── package.json
-│   └── prisma.config.ts
-│
-├── frontend/                 # Frontend integration
-│
-├── postman/
-│
-├── .gitignore
-├── README.md
-└── package.json
+frontend/                 React application
+backend/                  Express API
+backend/prisma/           Prisma schema and migrations
+backend/src/generated/    Generated Prisma Client
+postman/                  API workspace collections
 ```
 
-## ⚙️ Backend Setup
+## Prerequisites
 
-### Prerequisites
-
-Make sure you have installed:
-
-- Node.js
+- Node.js 20 or newer
 - npm
-- PostgreSQL
-- Git
+- PostgreSQL at `localhost:5432`
+- A PostgreSQL database named `navig8_core`
 
-### 1. Clone the repository
+## Installation
 
-```bash
-git clone https://github.com/PK16-DEV/Navig8-Core.git
-cd Navig8-Core
-```
+```powershell
+cd frontend
+npm install
 
-### 2. Install backend dependencies
-
-```bash
-cd backend
+cd ../backend
 npm install
 ```
 
-### 3. Configure environment variables
+## Environment
 
-Create a `.env` file inside the `backend` directory.
-
-Add the following variables using your own local configuration:
+Create `backend/.env` locally. Never commit this file.
 
 ```env
 DATABASE_URL="postgresql://USERNAME:PASSWORD@localhost:5432/navig8_core?schema=public"
-SESSION_SECRET="your-generated-session-secret"
+SESSION_SECRET="replace-with-a-long-random-secret"
 NODE_ENV="development"
+FRONTEND_URL="http://localhost:5173"
+PORT=3000
 ```
 
-Never commit your actual `.env` file or share its secrets.
+Optional frontend environment file: `frontend/.env`.
 
-### 4. Set up the database
+```env
+VITE_API_BASE_URL="http://localhost:3000"
+```
 
-Create a PostgreSQL database named `navig8_core`.
+## Database
 
-Apply the committed Prisma migrations:
+The existing database and migration history must be preserved.
 
-```bash
+```powershell
+cd backend
+npx prisma migrate status
 npx prisma migrate deploy
-```
-
-Generate the Prisma Client:
-
-```bash
 npx prisma generate
 ```
 
-### 5. Start the backend server
+Do not run `prisma migrate reset`, and do not recreate or drop `navig8_core`.
 
-```bash
+## Prepare the Demo Environment
+
+After confirming the database URL points to the intended local demo database:
+
+```powershell
+cd backend
+npx prisma migrate status
+npx prisma migrate deploy
+npx prisma generate
+npm run seed:demo
+```
+
+The demo seed is additive and idempotent. It creates the University of Sri
+Jayewardenepura hierarchy, six active role-based demo accounts, and realistic
+resources with university, faculty, and department ownership. Existing users,
+organizations, and matching resources are never updated or deleted. New demo
+account passwords are generated randomly, hashed with bcrypt in the database,
+and written only to the ignored local file
+`backend/demo-credentials.local.md`. The demo login emails are:
+
+- `main.admin@navig8.demo`
+- `university.admin@navig8.demo`
+- `faculty.admin@navig8.demo`
+- `department.admin@navig8.demo`
+- `lecturer@navig8.demo`
+- `student@navig8.demo`
+- `student.applicant@navig8.demo` (pending student approval example)
+- `lecturer.applicant@navig8.demo` (pending lecturer approval example)
+
+Read the local credentials guide on the demo machine to obtain the generated
+passwords. If one of these email addresses already exists, the seed leaves that
+account unchanged and does not reveal or reset its password. Do not commit or
+share the local credentials guide.
+
+The hierarchy includes Faculty of Engineering (Computer, Civil, and Electrical
+and Electronic Engineering departments) and Faculty of Management Studies and
+Commerce (Accounting and Business Administration departments). Seeded resource
+creation is written to the audit table with `demoSeed: true` in its details.
+
+## Start
+
+Terminal 1:
+
+```powershell
+cd backend
 npm run dev
 ```
 
-## 🔌 API Structure
+Terminal 2:
 
-Backend APIs follow a versioned REST API structure.
-
-```text
-/api/v1/
+```powershell
+cd frontend
+npm run dev
 ```
 
-Main API resource groups include:
+Open `http://localhost:5173`.
 
-- `/universities`
-- `/faculties`
-- `/departments`
-- `/resources`
-- `/users`
-- `/auth`
+Health check:
 
-## 🔐 Security and Authentication
+```powershell
+curl.exe http://localhost:3000/api/v1/health
+```
 
-The backend is designed to include:
+## Checks
 
-- Password hashing using bcrypt.
-- Server-side session management.
-- Secure, HttpOnly session cookies.
-- User authentication.
-- Role-based authorization.
-- Organizational access restrictions.
-- Centralized error handling.
+```powershell
+cd backend
+npm run typecheck
+npx prisma migrate status
 
-## 👩‍💻 Development Team
+cd ../frontend
+npm run build
+```
 
-Developed collaboratively as a Computer Engineering software project at the University of Sri Jayewardenepura, Sri Lanka.
+## API Groups
 
-## 📌 Project Status
+- `GET /api/v1/health`
+- `/api/v1/auth` - login, current user, logout
+- `/api/v1/users` - registration and pending-request review
+- `/api/v1/resources` - resource discovery and lifecycle management
+- `/api/v1/universities`
+- `/api/v1/faculties`
+- `/api/v1/departments`
+- `/api/v1/audit`
+- `/api/v1/dashboard/overview` - role- and organizational-scope dashboard summary
 
-Navig8 Core is under active development. The backend foundation and organizational APIs have been implemented, while authentication, authorization, resource lifecycle workflows, and frontend integration are being developed and tested.
+The frontend uses credentialed session cookies; do not switch to token authentication.
 
+## Demo Sequence
+
+1. Start PostgreSQL, backend, and frontend.
+2. Open the login page.
+3. Register a student or lecturer with a valid organization hierarchy.
+4. Log in with one of the generated administrator accounts listed in the local
+   credentials guide and approve or reject the new registration.
+5. Log in as the newly approved user and refresh to confirm session persistence.
+6. Log in as each demo role to see its scoped dashboard and navigation.
+7. As a resource administrator, create, edit, or archive a resource in your
+   own scope; parent-scope resources remain visible but not editable.
+8. Open Activity History to verify seed-marked resource events, registration,
+   approval/rejection, and subsequent resource changes.
+9. Open Settings to review the hierarchy and create organizations permitted
+   for that role.

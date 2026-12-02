@@ -49,11 +49,14 @@ export async function createResource(
     });
 }
 
-function buildResourceVisibilityFilter(
+export function buildResourceVisibilityFilter(
     scope: ResourceAccessScope
 ): Prisma.ResourceWhereInput | null {
 
     switch (scope.role) {
+
+        case 'MAIN_PLATFORM_ADMIN':
+            return {};
 
         case 'UNIVERSITY_ADMIN':
         case 'LECTURER':
@@ -109,8 +112,6 @@ function buildResourceVisibilityFilter(
                 ]
             };
 
-        case 'MAIN_PLATFORM_ADMIN':
-            return null;
     }
 }
 
@@ -132,6 +133,11 @@ export function getAllResources(
                         not: 'ARCHIVED'
                     },
                     ...(type ? { type } : {})
+                },
+                include: {
+                    university: { select: { name: true } },
+                    faculty: { select: { name: true } },
+                    department: { select: { name: true } }
                 }
                     });
 }
@@ -154,6 +160,11 @@ export function getResourceById(
                 visibilityFilter,
                 { status: { not: 'ARCHIVED' } }
             ]
+        },
+        include: {
+            university: { select: { name: true } },
+            faculty: { select: { name: true } },
+            department: { select: { name: true } }
         }
     });
 }

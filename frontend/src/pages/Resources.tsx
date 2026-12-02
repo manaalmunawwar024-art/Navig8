@@ -1,397 +1,220 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "../context/useAuth";
+import { api } from "../lib/api";
 
-import { useState } from "react";
+type Resource = {
+  id: number;
+  name: string;
+  type: string;
+  location: string;
+  status: "ACTIVE" | "OUT_OF_SERVICE" | "ARCHIVED";
+  universityId: number | null;
+  facultyId: number | null;
+  departmentId: number | null;
+  university: { name: string } | null;
+  faculty: { name: string } | null;
+  department: { name: string } | null;
+};
 
-const resources = [
-  {
-    id: "RES001",
-    name: "Computer Laboratory",
-    category: "Laboratory",
-    location: "Faculty of Computing",
-    description: "Computer laboratory equipped with workstations for practical sessions and student projects.",
-    status: "Available",
-    owner: "Department of Computer Science",
-    capacity: "40 Students",
-  },
-  {
-    id: "RES002",
-    name: "Lecture Hall A",
-    category: "Lecture Hall",
-    location: "Main Campus",
-    description: "Lecture hall suitable for lectures, presentations and academic events.",
-    status: "Available",
-    owner: "Faculty Administration",
-    capacity: "150 Students",
-  },
-  {
-    id: "RES003",
-    name: "Projector",
-    category: "Equipment",
-    location: "Engineering Faculty",
-    description: "Portable multimedia projector available for academic presentations.",
-    status: "Available",
-    owner: "Department Administration",
-    capacity: "Portable Equipment",
-  },
-  {
-    id: "RES004",
-    name: "Research Laboratory",
-    category: "Laboratory",
-    location: "Faculty of Science",
-    description: "Specialized laboratory used for research and experimental activities.",
-    status: "Maintenance",
-    owner: "Research Department",
-    capacity: "20 Students",
-  },
-  {
-    id: "RES005",
-    name: "CNC Machine",
-    category: "Equipment",
-    location: "Mechanical Engineering Department",
-    description: "Computer Numerical Control machine used for manufacturing and engineering practical work.",
-    status: "Available",
-    owner: "Mechanical Engineering Department",
-    capacity: "Restricted Access",
-  },
-  {
-    id: "RES006",
-    name: "Main Auditorium",
-    category: "Facility",
-    location: "University Campus",
-    description: "Shared auditorium for university events, seminars and presentations.",
-    status: "Unavailable",
-    owner: "University Administration",
-    capacity: "300 People",
-  },
-];
+const resourceTypes = ["Laboratory", "Lecture Hall", "Equipment", "Facility", "Room", "Digital Resource"];
 
-const categories = [
-  "All Categories",
-  "Laboratory",
-  "Lecture Hall",
-  "Equipment",
-  "Facility",
-];
-
-function Resources() {
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("All Categories");
-  const [status, setStatus] = useState("All");
-  const [selectedResource, setSelectedResource] = useState<
-    (typeof resources)[number] | null
-  >(null);
-
-  const [requestReason, setRequestReason] = useState("");
-  const [requestDate, setRequestDate] = useState("");
+export default function Resources() {
+  const { user } = useAuth();
+  const [resources, setResources] = useState<Resource[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState("All");
+  const [status, setStatus] = useState("All");
+  const [editing, setEditing] = useState<Resource | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
 
-  const filteredResources = resources.filter((resource) => {
-    const matchesSearch =
-      `${resource.name} ${resource.category} ${resource.location} ${resource.owner}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
+  const canManage = ["UNIVERSITY_ADMIN", "FACULTY_ADMIN", "DEPARTMENT_ADMIN"].includes(user?.role || "");
 
-    const matchesCategory =
-      category === "All Categories" ||
-      resource.category === category;
-
-    const matchesStatus =
-      status === "All" || resource.status === status;
-
-    return matchesSearch && matchesCategory && matchesStatus;
-  });
-
-  function handleRequest() {
-    if (!requestReason.trim()) {
-      setMessage("Please provide a reason for requesting this resource.");
-      return;
+  function canManageResource(resource: Resource) {
+    if (user?.role === "UNIVERSITY_ADMIN") {
+      return user.universityId !== null &&
+        resource.universityId === user.universityId &&
+        !resource.facultyId &&
+        !resource.departmentId;
     }
-
-    setMessage(
-      `Your demo access request for ${selectedResource?.name} has been submitted.`
-    );
-
-    setSelectedResource(null);
-    setRequestReason("");
-    setRequestDate("");
+    if (user?.role === "FACULTY_ADMIN") {
+      return user.facultyId !== null &&
+        resource.facultyId === user.facultyId &&
+        !resource.departmentId;
+    }
+    if (user?.role === "DEPARTMENT_ADMIN") {
+      return user.departmentId !== null && resource.departmentId === user.departmentId;
+    }
+    return false;
   }
+
+  async function loadResources() {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await api<Resource[]>("/api/v1/resources");
+      setResources(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load resources.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    api<Resource[]>("/api/v1/resources")
+      .then((data) => {
+        if (active) setResources(data);
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load resources.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setError("");
+    setMessage("");
+    try {
+      await api<Resource>("/api/v1/resources", {
+        method: "POST",
+        body: JSON.stringify({
+          name: String(form.get("name")).trim(),
+          type: String(form.get("type")),
+          location: String(form.get("location")).trim(),
+        }),
+      });
+      setMessage("Resource created successfully.");
+      setShowCreate(false);
+      await loadResources();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create resource.");
+    }
+  }
+
+  async function handleUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    const form = new FormData(event.currentTarget);
+    setError("");
+    setMessage("");
+    try {
+      await api<Resource>(`/api/v1/resources/${editing.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: String(form.get("name")).trim(),
+          type: String(form.get("type")),
+          location: String(form.get("location")).trim(),
+        }),
+      });
+      setMessage("Resource updated successfully.");
+      setEditing(null);
+      await loadResources();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update resource.");
+    }
+  }
+
+  async function archiveResource(resource: Resource) {
+    if (!window.confirm(`Archive "${resource.name}"?`)) return;
+    setError("");
+    setMessage("");
+    try {
+      await api(`/api/v1/resources/${resource.id}`, { method: "DELETE" });
+      setMessage("Resource archived successfully.");
+      await loadResources();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to archive resource.");
+    }
+  }
+
+  const filtered = resources.filter((resource) => {
+    const matchesSearch = `${resource.name} ${resource.type} ${resource.location}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+    return matchesSearch &&
+      (type === "All" || resource.type === type) &&
+      (status === "All" || resource.status === status);
+  });
 
   return (
     <div>
       <section className="welcome-banner">
         <div>
           <h2>Resource Discovery</h2>
-          <p>
-            Find university laboratories, equipment, facilities
-            and other resources.
-          </p>
+          <p>View and manage resources within your organizational scope.</p>
         </div>
-        <div className="welcome-icon">🏛️</div>
+        {canManage && (
+          <button type="button" onClick={() => setShowCreate(true)}>Add Resource</button>
+        )}
       </section>
 
-      {/* Search and filters */}
-      <section style={{ marginBottom: 25 }}>
-        <h2 className="section-heading">Find Resources</h2>
+      {error && <p className="login-message" role="alert">{error}</p>}
+      {message && <p className="success-message" role="status">{message}</p>}
 
-        <input
-          className="search-box"
-          type="search"
-          placeholder="Search by name, category, location or owner..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ maxWidth: "100%", marginBottom: 16 }}
-        />
-
-        <div
-          style={{
-            display: "flex",
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <select
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            style={{
-              padding: 12,
-              border: "1px solid #dce3ee",
-              borderRadius: 9,
-              background: "#ffffff",
-              font: "inherit",
-            }}
-          >
-            {categories.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-            style={{
-              padding: 12,
-              border: "1px solid #dce3ee",
-              borderRadius: 9,
-              background: "#ffffff",
-              font: "inherit",
-            }}
-          >
-            <option value="All">All Statuses</option>
-            <option value="Available">Available</option>
-            <option value="Maintenance">Maintenance</option>
-            <option value="Unavailable">Unavailable</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSearch("");
-              setCategory("All Categories");
-              setStatus("All");
-            }}
-            style={{ background: "#64748b" }}
-          >
-            Clear Filters
-          </button>
-        </div>
+      <section style={{ marginBottom: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <input className="search-box" type="search" placeholder="Search resources..." value={search} onChange={(event) => setSearch(event.target.value)} />
+        <select value={type} onChange={(event) => setType(event.target.value)} style={{ padding: 12 }}>
+          <option value="All">All types</option>
+          {resourceTypes.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <select value={status} onChange={(event) => setStatus(event.target.value)} style={{ padding: 12 }}>
+          <option value="All">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="OUT_OF_SERVICE">Out of service</option>
+        </select>
       </section>
 
-      {/* Resource count */}
-      <div style={{ marginBottom: 18 }}>
-        <h2 className="section-heading">
-          Available University Resources
-        </h2>
-
-        <p style={{ color: "#71809a", fontSize: 13 }}>
-          Showing {filteredResources.length} of {resources.length} resources
-        </p>
-      </div>
-
-      {/* Resource details */}
-      {selectedResource && (
-        <section
-          className="resource-card"
-          style={{ marginBottom: 24 }}
-        >
-          <h2>{selectedResource.name}</h2>
-
-          <p>{selectedResource.description}</p>
-
-          <p>
-            <strong>Resource ID:</strong> {selectedResource.id}
-          </p>
-
-          <p>
-            <strong>Category:</strong> {selectedResource.category}
-          </p>
-
-          <p>
-            <strong>Location:</strong> {selectedResource.location}
-          </p>
-
-          <p>
-            <strong>Responsible Unit:</strong> {selectedResource.owner}
-          </p>
-
-          <p>
-            <strong>Capacity / Type:</strong> {selectedResource.capacity}
-          </p>
-
-          <p>
-            <strong>Status:</strong> {selectedResource.status}
-          </p>
-
-          {selectedResource.status === "Available" ? (
-            <>
-              <h3 style={{ marginTop: 24 }}>Request Access</h3>
-
-              <label
-                htmlFor="resource-date"
-                style={{ display: "block", marginBottom: 8 }}
-              >
-                Requested Date
-              </label>
-
-              <input
-                id="resource-date"
-                type="date"
-                min={new Date().toISOString().split("T")[0]}
-                value={requestDate}
-                onChange={(event) => setRequestDate(event.target.value)}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  padding: 12,
-                  marginBottom: 16,
-                  border: "1px solid #dce3ee",
-                  borderRadius: 8,
-                }}
-              />
-
-              <label
-                htmlFor="resource-reason"
-                style={{ display: "block", marginBottom: 8 }}
-              >
-                Reason for Access
-              </label>
-
-              <textarea
-                id="resource-reason"
-                rows={4}
-                placeholder="Explain why you need this resource..."
-                value={requestReason}
-                onChange={(event) =>
-                  setRequestReason(event.target.value)
-                }
-                style={{
-                  display: "block",
-                  width: "100%",
-                  padding: 12,
-                  marginBottom: 16,
-                  border: "1px solid #dce3ee",
-                  borderRadius: 8,
-                  font: "inherit",
-                }}
-              />
-
-              <button
-                className="primary-button"
-                onClick={handleRequest}
-              >
-                Submit Access Request
-              </button>
-            </>
-          ) : (
-            <p style={{ color: "#b45309", fontWeight: 600 }}>
-              This resource is currently unavailable for requests.
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedResource(null);
-              setMessage("");
-            }}
-            style={{
-              marginLeft: 10,
-              background: "#64748b",
-            }}
-          >
-            Close Details
-          </button>
-        </section>
-      )}
-
-      {/* Resource cards */}
-      {filteredResources.length > 0 ? (
+      {loading ? (
+        <p>Loading resources...</p>
+      ) : filtered.length === 0 ? (
+        <div className="empty-state"><h3>No resources found</h3><p>Try changing the search or filters.</p></div>
+      ) : (
         <div className="resource-grid">
-          {filteredResources.map((resource) => (
+          {filtered.map((resource) => (
             <article className="resource-card" key={resource.id}>
-              <div className="stat-icon">
-                {resource.category === "Laboratory"
-                  ? "🔬"
-                  : resource.category === "Equipment"
-                    ? "⚙️"
-                    : resource.category === "Lecture Hall"
-                      ? "🎓"
-                      : "🏛️"}
-              </div>
-
               <h3>{resource.name}</h3>
-
-              <p>{resource.category}</p>
-
+              <p>{resource.type}</p>
               <p>{resource.location}</p>
-
-              <span
-                className="resource-tag"
-                style={
-                  resource.status === "Available"
-                    ? {
-                        background: "#e7f8ee",
-                        color: "#187747",
-                      }
-                    : {
-                        background: "#fff0d8",
-                        color: "#9a5a00",
-                      }
-                }
-              >
-                {resource.status}
-              </span>
-
-              <div style={{ marginTop: 16 }}>
-                <button
-                  className="primary-button"
-                  onClick={() => {
-                    setSelectedResource(resource);
-                    setRequestReason("");
-                    setRequestDate("");
-                    setMessage("");
-                  }}
-                >
-                  View Details
-                </button>
-              </div>
+              <p className="resource-scope">
+                {[resource.university?.name, resource.faculty?.name, resource.department?.name].filter(Boolean).join(" / ") || "Organization scope unavailable"}
+              </p>
+              <span className="resource-tag">{resource.status}</span>
+              {canManage && canManageResource(resource) && (
+                <div style={{ marginTop: 16, display: "flex", gap: 8 }}>
+                  <button type="button" onClick={() => setEditing(resource)}>Edit</button>
+                  {resource.status !== "ARCHIVED" && (
+                    <button type="button" style={{ background: "#98585D" }} onClick={() => archiveResource(resource)}>Archive</button>
+                  )}
+                </div>
+              )}
             </article>
           ))}
         </div>
-      ) : (
-        <div className="empty-state">
-          <h3>No resources found</h3>
-          <p>Try changing your search or filters.</p>
-        </div>
       )}
 
-      {message && (
-        <p className="auth-message" role="status">
-          {message}
-        </p>
+      {(showCreate || editing) && (
+        <section className="content-card" style={{ marginTop: 24 }}>
+          <h2>{editing ? "Edit Resource" : "Create Resource"}</h2>
+          <form onSubmit={editing ? handleUpdate : handleCreate} className="issue-form">
+            <div className="form-group"><label>Name</label><input name="name" defaultValue={editing?.name} required /></div>
+            <div className="form-group"><label>Type</label><select name="type" defaultValue={editing?.type || "Laboratory"}>{resourceTypes.map((item) => <option key={item}>{item}</option>)}</select></div>
+            <div className="form-group"><label>Location</label><input name="location" defaultValue={editing?.location} required /></div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="primary-button" type="submit">{editing ? "Save Changes" : "Create"}</button>
+              <button type="button" style={{ background: "#64748b" }} onClick={() => { setEditing(null); setShowCreate(false); }}>Cancel</button>
+            </div>
+          </form>
+        </section>
       )}
     </div>
   );
 }
-
-export default Resources;

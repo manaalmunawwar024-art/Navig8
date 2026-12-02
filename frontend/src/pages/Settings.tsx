@@ -1,371 +1,166 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
+import { api } from "../lib/api";
 
-import { useState, type FormEvent } from "react";
+type University = { id: number; name: string; code: string };
+type Faculty = { id: number; name: string; universityId: number };
+type Department = { id: number; name: string; facultyId: number };
 
-function Settings() {
-  const [name, setName] = useState("Manaal Munawwar");
-  const [email, setEmail] = useState("manaal@example.com");
-  const [university, setUniversity] = useState(
-    "University of Sri Jayewardenepura"
-  );
-  const [faculty, setFaculty] = useState("Faculty of Computing");
-  const [department, setDepartment] = useState("Computer Science");
-
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [bookingNotifications, setBookingNotifications] = useState(true);
-  const [maintenanceNotifications, setMaintenanceNotifications] =
-    useState(false);
-
+export default function Settings() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [universities, setUniversities] = useState<University[]>([]);
+  const [faculties, setFaculties] = useState<Faculty[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [organizationsLoading, setOrganizationsLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function loadOrganizations() {
+    const [u, f, d] = await Promise.all([
+      api<University[]>("/api/v1/universities"),
+      api<Faculty[]>("/api/v1/faculties"),
+      api<Department[]>("/api/v1/departments"),
+    ]);
+    setUniversities(u);
+    setFaculties(f);
+    setDepartments(d);
+  }
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api<University[]>("/api/v1/universities"),
+      api<Faculty[]>("/api/v1/faculties"),
+      api<Department[]>("/api/v1/departments"),
+    ])
+      .then(([u, f, d]) => {
+        if (!active) return;
+        setUniversities(u);
+        setFaculties(f);
+        setDepartments(d);
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load organizations.");
+      })
+      .finally(() => {
+        if (active) setOrganizationsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function submitOrganization(
+    event: FormEvent<HTMLFormElement>,
+    endpoint: string,
+    buildPayload: (data: FormData) => object,
+    label: string,
+  ) {
     event.preventDefault();
-    setMessage("Your settings have been saved successfully.");
+    setError("");
+    setMessage("");
+    const form = event.currentTarget;
+    try {
+      await api(endpoint, { method: "POST", body: JSON.stringify(buildPayload(new FormData(form))) });
+      await loadOrganizations();
+      form.reset();
+      setMessage(`${label} created successfully.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Unable to create ${label.toLowerCase()}.`);
+    }
+  }
+
+  const universityForProfile = universities.find((item) => item.id === user?.universityId);
+  const facultyForProfile = faculties.find((item) => item.id === user?.facultyId);
+  const departmentForProfile = departments.find((item) => item.id === user?.departmentId);
+  const mayManageOrganizations = ["MAIN_PLATFORM_ADMIN", "UNIVERSITY_ADMIN", "FACULTY_ADMIN"].includes(user?.role || "");
+
+  async function signOut() {
+    setError("");
+    try {
+      await logout();
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to sign out.");
+    }
   }
 
   return (
     <div className="page-content settings-page">
-      <style>{`
-        .settings-page {
-          max-width: 1100px;
-          margin: 0 auto;
-          padding-bottom: 40px;
-        }
-
-        .settings-page .page-heading {
-          margin-bottom: 28px;
-        }
-
-        .settings-page .settings-card {
-          background: #ffffff;
-          border: 1px solid #e8e3ee;
-          border-radius: 16px;
-          padding: 30px;
-          margin-bottom: 24px;
-          box-shadow: 0 4px 18px rgba(32, 33, 63, 0.04);
-        }
-
-        .settings-page .settings-card h2 {
-          color: #343342;
-          font-size: 21px;
-          margin: 0 0 8px;
-        }
-
-        .settings-page .settings-description {
-          color: #77768f;
-          font-size: 14px;
-          margin: 0 0 26px;
-          line-height: 1.6;
-        }
-
-        .settings-page .settings-form-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 22px;
-        }
-
-        .settings-page .settings-form-group {
-          display: flex;
-          flex-direction: column;
-          gap: 9px;
-          min-width: 0;
-        }
-
-        .settings-page .settings-form-group label {
-          color: #343342;
-          font-size: 14px;
-          font-weight: 600;
-        }
-
-        .settings-page .settings-form-group input {
-          box-sizing: border-box;
-          width: 100%;
-          min-height: 46px;
-          padding: 11px 14px;
-          border: 1px solid #ded9e8;
-          border-radius: 9px;
-          background: #fcfbfd;
-          color: #343342;
-          font-family: inherit;
-          font-size: 14px;
-          outline: none;
-          transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        .settings-page .settings-form-group input:focus {
-          border-color: #8174a9;
-          box-shadow: 0 0 0 3px rgba(184, 174, 216, 0.25);
-        }
-
-        .settings-page .settings-option {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 20px;
-          padding: 19px 0;
-          border-bottom: 1px solid #eeeaf3;
-        }
-
-        .settings-page .settings-option:first-of-type {
-          padding-top: 4px;
-        }
-
-        .settings-page .settings-option:last-child {
-          border-bottom: none;
-          padding-bottom: 0;
-        }
-
-        .settings-page .settings-option strong {
-          display: block;
-          color: #343342;
-          font-size: 15px;
-          margin-bottom: 6px;
-        }
-
-        .settings-page .settings-option p {
-          color: #85839a;
-          font-size: 13px;
-          margin: 0;
-          line-height: 1.5;
-        }
-
-        .settings-page .settings-switch {
-          position: relative;
-          flex-shrink: 0;
-          width: 46px;
-          height: 25px;
-        }
-
-        .settings-page .settings-switch input {
-          opacity: 0;
-          width: 0;
-          height: 0;
-          position: absolute;
-        }
-
-        .settings-page .settings-switch span {
-          position: absolute;
-          inset: 0;
-          background: #d8d5df;
-          border-radius: 30px;
-          cursor: pointer;
-          transition: 0.2s;
-        }
-
-        .settings-page .settings-switch span::before {
-          content: "";
-          position: absolute;
-          height: 19px;
-          width: 19px;
-          left: 3px;
-          top: 3px;
-          background: white;
-          border-radius: 50%;
-          transition: 0.2s;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-        }
-
-        .settings-page .settings-switch input:checked + span {
-          background: #40386f;
-        }
-
-        .settings-page .settings-switch input:checked + span::before {
-          transform: translateX(21px);
-        }
-
-        .settings-page .settings-switch input:focus-visible + span {
-          outline: 3px solid #b8aed8;
-          outline-offset: 3px;
-        }
-
-        .settings-page .settings-actions {
-          display: flex;
-          align-items: center;
-          gap: 18px;
-          flex-wrap: wrap;
-        }
-
-        .settings-page .settings-save-button {
-          background: #20213f;
-          color: white;
-          border: none;
-          border-radius: 9px;
-          padding: 13px 25px;
-          font-size: 14px;
-          font-weight: 600;
-          cursor: pointer;
-          transition: background 0.2s, transform 0.2s;
-        }
-
-        .settings-page .settings-save-button:hover {
-          background: #40386f;
-          transform: translateY(-1px);
-        }
-
-        .settings-page .settings-success {
-          color: #4e7651;
-          font-size: 14px;
-          margin: 0;
-        }
-
-        @media (max-width: 650px) {
-          .settings-page .settings-card {
-            padding: 21px;
-          }
-
-          .settings-page .settings-form-grid {
-            grid-template-columns: 1fr;
-            gap: 18px;
-          }
-
-          .settings-page .settings-option {
-            gap: 12px;
-          }
-        }
-      `}</style>
-
-      <div className="page-heading">
-        <div>
-          <h1>Settings</h1>
-          <p>Manage your account information and preferences.</p>
+      <div className="page-heading"><div><h1>Account & Organization</h1><p>Your active profile, organizational assignment, and authorized organization controls.</p></div></div>
+      <div className="settings-card">
+        <h2>Profile</h2>
+        <div className="settings-form-grid">
+          <div className="settings-form-group"><label>Name</label><input value={user?.name || ""} readOnly /></div>
+          <div className="settings-form-group"><label>Email</label><input value={user?.email || ""} readOnly /></div>
+          <div className="settings-form-group"><label>Role</label><input value={user?.role.replaceAll("_", " ") || ""} readOnly /></div>
+          <div className="settings-form-group"><label>Status</label><input value={user?.status || ""} readOnly /></div>
+          <div className="settings-form-group"><label>University</label><input value={universityForProfile?.name || (user?.role === "MAIN_PLATFORM_ADMIN" ? "Platform-wide" : "Not assigned")} readOnly /></div>
+          <div className="settings-form-group"><label>Faculty</label><input value={facultyForProfile?.name || "Not assigned"} readOnly /></div>
+          <div className="settings-form-group"><label>Department</label><input value={departmentForProfile?.name || "Not assigned"} readOnly /></div>
         </div>
       </div>
+      {error && <p className="login-message" role="alert">{error}</p>}
+      {message && <p className="success-message" role="status">{message}</p>}
 
-      <form onSubmit={handleSubmit}>
+      <section className="settings-card">
+        <h2>University Hierarchy</h2>
+        <p className="settings-description">{organizationsLoading ? "Loading organization counts..." : `${universities.length} universities · ${faculties.length} faculties · ${departments.length} departments`}</p>
+        {organizationsLoading ? <p role="status">Loading organization hierarchy...</p> : universities.length === 0 ? <p className="empty-message">No organizations have been created yet.</p> : (
+          <div className="organization-list">
+            {universities.map((university) => (
+              <article className="organization-card" key={university.id}>
+                <h3>{university.name} <span>({university.code})</span></h3>
+                {faculties.filter((faculty) => faculty.universityId === university.id).length === 0 ? (
+                  <p>No faculties yet.</p>
+                ) : faculties.filter((faculty) => faculty.universityId === university.id).map((faculty) => (
+                  <div className="organization-faculty" key={faculty.id}>
+                    <h4>{faculty.name}</h4>
+                    <ul>
+                      {departments.filter((department) => department.facultyId === faculty.id).map((department) => <li key={department.id}>{department.name}</li>)}
+                      {departments.every((department) => department.facultyId !== faculty.id) && <li>No departments yet.</li>}
+                    </ul>
+                  </div>
+                ))}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {mayManageOrganizations && (
         <section className="settings-card">
-          <h2>Profile Information</h2>
-          <p className="settings-description">
-            View and update your personal and institutional details.
-          </p>
-
-          <div className="settings-form-grid">
-            <div className="settings-form-group">
-              <label htmlFor="settings-name">Full Name</label>
-              <input
-                id="settings-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="settings-form-group">
-              <label htmlFor="settings-email">Email Address</label>
-              <input
-                id="settings-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="settings-form-group">
-              <label htmlFor="settings-university">University</label>
-              <input
-                id="settings-university"
-                type="text"
-                value={university}
-                onChange={(e) => setUniversity(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="settings-form-group">
-              <label htmlFor="settings-faculty">Faculty</label>
-              <input
-                id="settings-faculty"
-                type="text"
-                value={faculty}
-                onChange={(e) => setFaculty(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="settings-form-group">
-              <label htmlFor="settings-department">Department</label>
-              <input
-                id="settings-department"
-                type="text"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-        </section>
-
-        <section className="settings-card">
-          <h2>Notification Preferences</h2>
-          <p className="settings-description">
-            Choose which notifications you want to receive.
-          </p>
-
-          <div className="settings-option">
-            <div>
-              <strong>Email Notifications</strong>
-              <p>Receive important platform updates through email.</p>
-            </div>
-
-            <label className="settings-switch">
-              <input
-                type="checkbox"
-                checked={emailNotifications}
-                onChange={(e) => setEmailNotifications(e.target.checked)}
-              />
-              <span />
-            </label>
-          </div>
-
-          <div className="settings-option">
-            <div>
-              <strong>Booking Notifications</strong>
-              <p>Receive updates about booking requests and approvals.</p>
-            </div>
-
-            <label className="settings-switch">
-              <input
-                type="checkbox"
-                checked={bookingNotifications}
-                onChange={(e) => setBookingNotifications(e.target.checked)}
-              />
-              <span />
-            </label>
-          </div>
-
-          <div className="settings-option">
-            <div>
-              <strong>Maintenance Notifications</strong>
-              <p>Receive updates about maintenance activities.</p>
-            </div>
-
-            <label className="settings-switch">
-              <input
-                type="checkbox"
-                checked={maintenanceNotifications}
-                onChange={(e) =>
-                  setMaintenanceNotifications(e.target.checked)
-                }
-              />
-              <span />
-            </label>
-          </div>
-        </section>
-
-        <div className="settings-actions">
-          <button type="submit" className="settings-save-button">
-            Save Changes
-          </button>
-
-          {message && (
-            <p className="settings-success" role="status">
-              {message}
-            </p>
+          <h2>Manage Organizations</h2>
+          {user?.role === "MAIN_PLATFORM_ADMIN" && (
+            <form onSubmit={(event) => submitOrganization(event, "/api/v1/universities", (data) => ({ name: String(data.get("name")).trim(), code: String(data.get("code")).trim() }), "University")} className="settings-form-grid">
+              <div className="settings-form-group"><label htmlFor="universityName">University name</label><input id="universityName" name="name" required /></div>
+              <div className="settings-form-group"><label htmlFor="universityCode">University code</label><input id="universityCode" name="code" required /></div>
+              <button type="submit" className="settings-save-button">Create University</button>
+            </form>
           )}
-        </div>
-      </form>
+          {(user?.role === "MAIN_PLATFORM_ADMIN" || user?.role === "UNIVERSITY_ADMIN") && (
+            <form onSubmit={(event) => submitOrganization(event, "/api/v1/faculties", (data) => ({
+              name: String(data.get("name")).trim(),
+              universityId: user.role === "MAIN_PLATFORM_ADMIN" ? Number(data.get("universityId")) : user.universityId,
+            }), "Faculty")} className="settings-form-grid">
+              <div className="settings-form-group"><label htmlFor="facultyName">Faculty name</label><input id="facultyName" name="name" required /></div>
+              {user.role === "MAIN_PLATFORM_ADMIN" && <div className="settings-form-group"><label htmlFor="facultyUniversity">University</label><select id="facultyUniversity" name="universityId" required defaultValue=""><option value="" disabled>Select a university</option>{universities.map((university) => <option value={university.id} key={university.id}>{university.name}</option>)}</select></div>}
+              <button type="submit" className="settings-save-button">Create Faculty</button>
+            </form>
+          )}
+          {(user?.role === "MAIN_PLATFORM_ADMIN" || user?.role === "FACULTY_ADMIN") && (
+            <form onSubmit={(event) => submitOrganization(event, "/api/v1/departments", (data) => ({
+              name: String(data.get("name")).trim(),
+              facultyId: user.role === "MAIN_PLATFORM_ADMIN" ? Number(data.get("facultyId")) : user.facultyId,
+            }), "Department")} className="settings-form-grid">
+              <div className="settings-form-group"><label htmlFor="departmentName">Department name</label><input id="departmentName" name="name" required /></div>
+              {user.role === "MAIN_PLATFORM_ADMIN" && <div className="settings-form-group"><label htmlFor="departmentFaculty">Faculty</label><select id="departmentFaculty" name="facultyId" required defaultValue=""><option value="" disabled>Select a faculty</option>{faculties.map((faculty) => <option value={faculty.id} key={faculty.id}>{faculty.name}</option>)}</select></div>}
+              <button type="submit" className="settings-save-button">Create Department</button>
+            </form>
+          )}
+        </section>
+      )}
+      <button type="button" className="settings-save-button" onClick={() => void signOut()}>Sign Out</button>
     </div>
   );
 }
-
-export default Settings;

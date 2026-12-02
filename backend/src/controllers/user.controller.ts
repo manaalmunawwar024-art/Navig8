@@ -1,5 +1,5 @@
 import type { Request , Response} from 'express'
-import { createUserService, findUserByEmailService , findPendingRegistrationsService , reviewPendingRegistrationService } from '../services/user.service'
+import { createUserService, findUserByEmailService , findPendingRegistrationsService , reviewPendingRegistrationService, findAllUsersForPlatformService } from '../services/user.service'
 
 export async function findUserByEmailController(
     req: Request,
@@ -29,6 +29,14 @@ export async function findUserByEmailController(
         status: user.status
     })
 
+}
+
+export async function getPlatformUsersController(
+    _req: Request,
+    res: Response
+) {
+    const users = await findAllUsersForPlatformService();
+    return res.status(200).json({ users });
 }
 
 export async function createUserController(
@@ -119,7 +127,7 @@ export async function getPendingRegistrationsController(
         });
     }
 
-    if (user.universityId === null) {
+    if (user.role !== 'MAIN_PLATFORM_ADMIN' && user.universityId === null) {
         return res.status(403).json({
             message: 'University assignment is missing'
         });
@@ -163,7 +171,7 @@ export async function approvePendingRegistrationController(
         });
     }
 
-    if (user.universityId === null) {
+    if (user.role !== 'MAIN_PLATFORM_ADMIN' && user.universityId === null) {
         return res.status(403).json({
             message: 'University assignment is missing'
         });
@@ -218,7 +226,7 @@ export async function rejectPendingRegistrationController(
         });
     }
 
-    if (user.universityId === null) {
+    if (user.role !== 'MAIN_PLATFORM_ADMIN' && user.universityId === null) {
         return res.status(403).json({
             message: 'University assignment is missing'
         });

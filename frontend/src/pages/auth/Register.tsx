@@ -1,6 +1,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { api } from "../../lib/api";
 
 type OrganizationItem = {
   id: number;
@@ -9,20 +10,17 @@ type OrganizationItem = {
   facultyId?: number;
 };
 
-function getItems(payload: any): OrganizationItem[] {
-  const items = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.data)
-      ? payload.data
-      : Array.isArray(payload?.universities)
-        ? payload.universities
-        : Array.isArray(payload?.faculties)
-          ? payload.faculties
-          : Array.isArray(payload?.departments)
-            ? payload.departments
-            : [];
+function isOrganizationItem(value: unknown): value is OrganizationItem {
+  if (typeof value !== "object" || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === "number" &&
+    typeof item.name === "string" &&
+    (item.universityId === undefined || typeof item.universityId === "number") &&
+    (item.facultyId === undefined || typeof item.facultyId === "number");
+}
 
-  return items;
+function getItems(payload: unknown): OrganizationItem[] {
+  return Array.isArray(payload) ? payload.filter(isOrganizationItem) : [];
 }
 
 function Register() {
@@ -43,29 +41,14 @@ function Register() {
       try {
         const [universityResponse, facultyResponse, departmentResponse] =
           await Promise.all([
-            fetch("/api/v1/universities"),
-            fetch("/api/v1/faculties"),
-            fetch("/api/v1/departments"),
+            api<unknown>("/api/v1/universities"),
+            api<unknown>("/api/v1/faculties"),
+            api<unknown>("/api/v1/departments"),
           ]);
 
-        if (
-          !universityResponse.ok ||
-          !facultyResponse.ok ||
-          !departmentResponse.ok
-        ) {
-          throw new Error("Could not load university information.");
-        }
-
-        const [universityData, facultyData, departmentData] =
-          await Promise.all([
-            universityResponse.json(),
-            facultyResponse.json(),
-            departmentResponse.json(),
-          ]);
-
-        setUniversities(getItems(universityData));
-        setFaculties(getItems(facultyData));
-        setDepartments(getItems(departmentData));
+        setUniversities(getItems(universityResponse));
+        setFaculties(getItems(facultyResponse));
+        setDepartments(getItems(departmentResponse));
       } catch {
         setError(
           "Unable to load university information. Please try again later."
@@ -90,11 +73,12 @@ function Register() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
 
     setError("");
     setMessage("");
 
-    const formData = new FormData(event.currentTarget);
+    const formData = new FormData(form);
 
     const password = String(formData.get("password") || "");
     const confirmPassword = String(
@@ -130,28 +114,16 @@ function Register() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/v1/users/register", {
+      await api("/api/v1/users/register", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
         body: JSON.stringify(requestData),
       });
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        throw new Error(
-          data?.message || "Registration failed. Please try again."
-        );
-      }
 
       setMessage(
         "Your registration was submitted successfully. Your account is pending administrator approval."
       );
 
-      event.currentTarget.reset();
+      form.reset();
       setSelectedUniversity("");
       setSelectedFaculty("");
     } catch (err) {

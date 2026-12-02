@@ -1,160 +1,88 @@
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 
-import { useState } from "react";
-
-type HistoryRecord = {
-  id: string;
-  activity: string;
-  description: string;
-  performedBy: string;
-  date: string;
-  type: "Booking" | "Issue" | "Maintenance" | "Access";
+type AuditEvent = {
+  id: number;
+  action: string;
+  entityType: string;
+  entityId: number;
+  details: unknown;
+  createdAt: string;
+  actorUser: { id: number; name: string; role: string } | null;
+  targetUser: { id: number; name: string; role: string } | null;
 };
 
-function History() {
-  const [filter, setFilter] = useState("All");
+type AuditPage = {
+  events: AuditEvent[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
 
-  const historyRecords: HistoryRecord[] = [
-    {
-      id: "HIS-1001",
-      activity: "Booking Request Submitted",
-      description: "Requested access to Computer Laboratory.",
-      performedBy: "Manaal Munawwar",
-      date: "2026-11-04",
-      type: "Booking",
-    },
-    {
-      id: "HIS-1002",
-      activity: "Booking Approved",
-      description: "Projector booking request was approved.",
-      performedBy: "University Admin",
-      date: "2026-11-03",
-      type: "Access",
-    },
-    {
-      id: "HIS-1003",
-      activity: "Issue Reported",
-      description: "Reported a faulty keyboard in Computer Laboratory.",
-      performedBy: "Manaal Munawwar",
-      date: "2026-11-03",
-      type: "Issue",
-    },
-    {
-      id: "HIS-1004",
-      activity: "Maintenance Started",
-      description: "Projector power connection inspection started.",
-      performedBy: "Technical Support",
-      date: "2026-11-05",
-      type: "Maintenance",
-    },
-    {
-      id: "HIS-1005",
-      activity: "Booking Request Submitted",
-      description: "Requested access to Lecture Hall A.",
-      performedBy: "Ahmed Silva",
-      date: "2026-11-02",
-      type: "Booking",
-    },
-  ];
+export default function History() {
+  const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const filteredRecords =
-    filter === "All"
-      ? historyRecords
-      : historyRecords.filter((record) => record.type === filter);
+  useEffect(() => {
+    let active = true;
+    api<AuditPage>(`/api/v1/audit?page=${page}&limit=20`)
+      .then((payload) => {
+        if (!active) return;
+        setEvents(payload.events);
+        setTotal(payload.total);
+        setTotalPages(payload.totalPages);
+        setError("");
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load audit history");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [page]);
 
   return (
     <div className="page-content">
-      <div className="page-heading">
-        <div>
-          <h1>Activity History</h1>
-          <p>View previous activities and actions within the platform.</p>
-        </div>
-      </div>
-
-      <div className="stats-grid">
-        <div className="stat-card">
-          <h3>Total Activities</h3>
-          <h2>{historyRecords.length}</h2>
-        </div>
-
-        <div className="stat-card">
-          <h3>Bookings</h3>
-          <h2>
-            {historyRecords.filter((r) => r.type === "Booking").length}
-          </h2>
-        </div>
-
-        <div className="stat-card">
-          <h3>Issues</h3>
-          <h2>
-            {historyRecords.filter((r) => r.type === "Issue").length}
-          </h2>
-        </div>
-
-        <div className="stat-card">
-          <h3>Maintenance</h3>
-          <h2>
-            {historyRecords.filter((r) => r.type === "Maintenance").length}
-          </h2>
-        </div>
-      </div>
-
-      <div className="content-card">
-        <div className="section-header">
-          <div>
-            <h2>Activity Records</h2>
-            <p>A record of activities performed in the platform.</p>
-          </div>
-
-          <select
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            <option value="All">All Activities</option>
-            <option value="Booking">Bookings</option>
-            <option value="Issue">Issues</option>
-            <option value="Maintenance">Maintenance</option>
-            <option value="Access">Access</option>
-          </select>
-        </div>
-
-        {filteredRecords.length === 0 ? (
-          <p className="empty-message">No activity records found.</p>
-        ) : (
-          <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Activity ID</th>
-                  <th>Activity</th>
-                  <th>Description</th>
-                  <th>Performed By</th>
-                  <th>Date</th>
-                  <th>Category</th>
+      <div className="page-heading"><div><h1>Activity History</h1><p>Administrative actions and resource lifecycle events.</p></div></div>
+      {error && <p className="login-message" role="alert">{error}</p>}
+      {loading ? (
+        <p>Loading audit history...</p>
+      ) : events.length === 0 ? (
+        <p className="empty-message">No audit activity is available for your organizational scope.</p>
+      ) : (
+        <div className="table-container">
+          <table className="data-table">
+            <thead><tr><th>ID</th><th>Action</th><th>Entity</th><th>Actor</th><th>Target</th><th>Details</th><th>Date</th></tr></thead>
+            <tbody>
+              {events.map((event) => (
+                <tr key={event.id}>
+                  <td>{event.id}</td>
+                  <td>{event.action}</td>
+                  <td>{event.entityType} #{event.entityId}</td>
+                  <td>{event.actorUser?.name || "Unknown"}</td>
+                  <td>{event.targetUser?.name || "—"}</td>
+                  <td>{typeof event.details === "object" ? JSON.stringify(event.details) : "—"}</td>
+                  <td>{new Date(event.createdAt).toLocaleString()}</td>
                 </tr>
-              </thead>
-
-              <tbody>
-                {filteredRecords.map((record) => (
-                  <tr key={record.id}>
-                    <td>{record.id}</td>
-                    <td>{record.activity}</td>
-                    <td>{record.description}</td>
-                    <td>{record.performedBy}</td>
-                    <td>{record.date}</td>
-                    <td>
-                      <span className="status-badge">
-                        {record.type}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!loading && totalPages > 0 && (
+        <div className="audit-pagination" aria-label="Audit history pagination">
+          <span>Page {page} of {totalPages} · {total} events</span>
+          <div>
+            <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setPage((current) => current - 1); }}>Previous</button>
+            <button type="button" disabled={page >= totalPages} onClick={() => { setLoading(true); setPage((current) => current + 1); }}>Next</button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
-
-export default History;

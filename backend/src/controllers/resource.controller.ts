@@ -16,7 +16,13 @@ export async function getAllResourcesController(
     }
 
     if (user.role === 'MAIN_PLATFORM_ADMIN') {
-        return res.status(200).json([]);
+        const type = typeof req.query.type === 'string' ? req.query.type : undefined;
+        return res.status(200).json(await getAllResourcesService({
+            role: user.role,
+            universityId: null,
+            facultyId: null,
+            departmentId: null
+        }, type));
     }
 
     if (user.universityId === null) {
@@ -63,9 +69,16 @@ export async function getAllResourceByIDController(
     }
 
     if (user.role === 'MAIN_PLATFORM_ADMIN') {
-        return res.status(404).json({
-            message: 'Resource not found'
+        const resource = await getAllResourceByIDService(id, {
+            role: user.role,
+            universityId: null,
+            facultyId: null,
+            departmentId: null
         });
+        if (!resource) {
+            return res.status(404).json({ message: 'Resource not found' });
+        }
+        return res.status(200).json(resource);
     }
 
     if (user.universityId === null) {

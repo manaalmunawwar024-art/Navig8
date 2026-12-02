@@ -38,6 +38,7 @@ enum ResourceStatus {
 } 
 
 enum AuditAction {
+  USER_REGISTERED
   USER_REGISTRATION_APPROVED
   USER_REGISTRATION_REJECTED
 

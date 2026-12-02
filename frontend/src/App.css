@@ -1548,3 +1548,89 @@ a.nav-item {
     font-size: 28px;
   }
 }
+
+.organization-list {
+  display: grid;
+  gap: 16px;
+}
+
+.organization-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fcfbfd;
+}
+
+.organization-card h3 {
+  margin: 0 0 14px;
+  color: var(--navy);
+  font-size: 16px;
+}
+
+.organization-card h3 span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.organization-faculty {
+  margin: 10px 0 0 12px;
+  padding-left: 14px;
+  border-left: 2px solid var(--lavender);
+}
+
+.organization-faculty h4 {
+  margin: 0 0 6px;
+  color: var(--indigo);
+  font-size: 14px;
+}
+
+.organization-faculty ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.resource-card .resource-scope {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.login-message {
+  border: 1px solid #e8cfd1;
+  background: var(--red-light);
+  color: var(--red);
+}
+
+.audit-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.audit-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+
+.audit-pagination button {
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--indigo);
+  font-weight: 600;
+}
+
+.audit-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

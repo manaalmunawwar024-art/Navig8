@@ -1,9 +1,11 @@
 
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/useAuth";
 
 function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,27 +20,8 @@ function Login() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/v1/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          email: email.trim(),
-          password,
-        }),
-      });
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        throw new Error(
-          data?.message || "Login failed. Please try again."
-        );
-      }
-
-      navigate("/dashboard");
+      await login(email.trim(), password);
+      navigate("/app", { replace: true });
     } catch (error) {
       if (error instanceof TypeError) {
         setMessage(
@@ -130,10 +113,6 @@ function Login() {
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
-            </div>
-
-            <div className="login-forgot">
-              <Link to="/forgot-password">Forgot password?</Link>
             </div>
 
             <button

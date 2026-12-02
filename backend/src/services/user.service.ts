@@ -1,10 +1,14 @@
 import bcrypt from 'bcrypt';
-import { findUserByEmail , createUser , findUserById , findPendingRegistrationsForScope , reviewPendingRegistration } from "../repositories/user.repository";
+import { findUserByEmail , createUser , findUserById , findPendingRegistrationsForScope , reviewPendingRegistration, findAllUsersForPlatform } from "../repositories/user.repository";
 import {validateOrganizationHierarchy} from '../repositories/organization.repository';
 import type { Role } from '../generated/prisma/client';
 
 export function findUserByEmailService(email: string) {
     return findUserByEmail(email)
+}
+
+export function findAllUsersForPlatformService() {
+    return findAllUsersForPlatform();
 }
 
 type CreateUserInput ={
@@ -86,7 +90,7 @@ export function findUserByIdService ( id:number) {
 
 type PendingRegistrationScope = {
     role: Role;
-    universityId: number;
+    universityId: number | null;
     facultyId: number | null;
     departmentId: number | null;
 };

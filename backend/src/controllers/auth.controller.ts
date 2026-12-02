@@ -47,6 +47,9 @@ export async function loginController(
         email: user.email,
         role: user.role,
         status: user.status,
+        universityId: user.universityId,
+        facultyId: user.facultyId,
+        departmentId: user.departmentId,
       },
     });
   });
