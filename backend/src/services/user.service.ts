@@ -100,11 +100,13 @@ export function findPendingRegistrationsService(
 export function reviewPendingRegistrationService(
     registrationId: number,
     scope: PendingRegistrationScope,
+    actorUserId: number,
     newStatus: 'ACTIVE' | 'REJECTED'
 ) {
     return reviewPendingRegistration(
         registrationId,
         scope,
+        actorUserId,
         newStatus
     );
 }

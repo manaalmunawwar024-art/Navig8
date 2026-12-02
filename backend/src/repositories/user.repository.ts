@@ -113,6 +113,7 @@ export async function reviewPendingRegistration(
         facultyId: number | null;
         departmentId: number | null;
     },
+    actorUserId: number,
     newStatus: 'ACTIVE' | 'REJECTED'
 ) {
     const where: Prisma.UserWhereInput = {
@@ -125,7 +126,6 @@ export async function reviewPendingRegistration(
     };
 
     switch (scope.role) {
-
         case 'FACULTY_ADMIN':
             if (scope.facultyId === null) {
                 return null;
@@ -151,23 +151,51 @@ export async function reviewPendingRegistration(
             return null;
     }
 
-    const updatedRegistrations =
-        await prisma.user.updateManyAndReturn({
-            where,
+    return prisma.$transaction(async (tx) => {
+
+        const updatedRegistrations =
+            await tx.user.updateManyAndReturn({
+                where,
+                data: {
+                    status: newStatus
+                },
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    role: true,
+                    status: true,
+                    universityId: true,
+                    facultyId: true,
+                    departmentId: true
+                }
+            });
+
+        const registration = updatedRegistrations[0];
+
+        if (!registration) {
+            return null;
+        }
+
+        await tx.auditEvent.create({
             data: {
-                status: newStatus
-            },
-            select: {
-                id: true,
-                name: true,
-                email: true,
-                role: true,
-                status: true,
-                universityId: true,
-                facultyId: true,
-                departmentId: true
+                action: newStatus === 'ACTIVE'
+                    ? 'USER_REGISTRATION_APPROVED'
+                    : 'USER_REGISTRATION_REJECTED',
+
+                actorUserId: actorUserId,
+                targetUserId: registration.id,
+
+                entityType: 'USER',
+                entityId: registration.id,
+
+                details: {
+                    previousStatus: 'PENDING',
+                    newStatus: newStatus
+                }
             }
         });
 
-    return updatedRegistrations[0] ?? null;
+        return registration;
+    });
 }

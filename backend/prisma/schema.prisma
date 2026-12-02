@@ -35,6 +35,15 @@ enum ResourceStatus {
   ACTIVE
   OUT_OF_SERVICE
   ARCHIVED
+} 
+
+enum AuditAction {
+  USER_REGISTRATION_APPROVED
+  USER_REGISTRATION_REJECTED
+
+  RESOURCE_CREATED
+  RESOURCE_UPDATED
+  RESOURCE_ARCHIVED
 }
 
 
@@ -113,5 +122,31 @@ model User {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  performedAuditEvents AuditEvent[] @relation("AuditActor")
+  receivedAuditEvents  AuditEvent[] @relation("AuditTarget")
 }
 
+model AuditEvent {
+  id Int @id @default(autoincrement())
+
+  action AuditAction
+
+  actorUserId Int
+  actorUser User @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  targetUserId Int?
+  targetUser User? @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+
+  entityType String
+  entityId Int
+
+  details Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+}

@@ -3,24 +3,50 @@ import type { ResourceAccessScope } from '../types/resource.types';
 import type { Prisma } from '../generated/prisma/client';
 
 
-export function createResource (data:{
-    name: string;
-    type:string;
-    location: string;
-    universityId: number;
-    facultyId?: number | null;
-    departmentId?: number | null;
-}) {
-    return prisma.resource.create({
-        data: {
-            name: data.name,
-            type: data.type,
-            location: data.location,
-            universityId: data.universityId,
-            facultyId: data.facultyId ?? null,
-            departmentId: data.departmentId ?? null
-        }
-    })
+export async function createResource(
+    data: {
+        name: string;
+        type: string;
+        location: string;
+        universityId: number;
+        facultyId?: number | null;
+        departmentId?: number | null;
+    },
+    actorUserId: number
+) {
+    return prisma.$transaction(async (tx) => {
+
+        const createdResource = await tx.resource.create({
+            data: {
+                name: data.name,
+                type: data.type,
+                location: data.location,
+                universityId: data.universityId,
+                facultyId: data.facultyId ?? null,
+                departmentId: data.departmentId ?? null
+            }
+        });
+
+        await tx.auditEvent.create({
+            data: {
+                action: 'RESOURCE_CREATED',
+                actorUserId: actorUserId,
+                targetUserId: null,
+                entityType: 'RESOURCE',
+                entityId: createdResource.id,
+                details: {
+                    name: createdResource.name,
+                    type: createdResource.type,
+                    location: createdResource.location,
+                    universityId: createdResource.universityId,
+                    facultyId: createdResource.facultyId,
+                    departmentId: createdResource.departmentId
+                }
+            }
+        });
+
+        return createdResource;
+    });
 }
 
 function buildResourceVisibilityFilter(
@@ -135,6 +161,7 @@ export function getResourceById(
 export async function updateResource(
     id: number,
     scope: ResourceAccessScope,
+    actorUserId: number,
     data: {
         name?: string;
         type?: string;
@@ -148,24 +175,79 @@ export async function updateResource(
         return null;
     }
 
-    const updatedResources =
-        await prisma.resource.updateManyAndReturn({
+    return prisma.$transaction(async (tx) => {
+        const resource = await tx.resource.findFirst({
             where: {
                 AND: [
                     { id },
                     managementFilter
                 ]
             },
-            data: data
         });
 
-    return updatedResources[0] ?? null;
+        if (!resource) {
+            return null;
+        }
+
+        const updatedResources =
+            await tx.resource.updateManyAndReturn({
+                where: {
+                    AND: [
+                        { id },
+                        managementFilter
+                    ]
+                },
+                data
+            });
+
+        const updatedResource = updatedResources[0];
+
+        if (!updatedResource) {
+            return null;
+        }
+
+        const changes = {
+            ...(data.name !== undefined && {
+                name: {
+                    before: resource.name,
+                    after: updatedResource.name
+                }
+            }),
+            ...(data.type !== undefined && {
+                type: {
+                    before: resource.type,
+                    after: updatedResource.type
+                }
+            }),
+            ...(data.location !== undefined && {
+                location: {
+                    before: resource.location,
+                    after: updatedResource.location
+                }
+            })
+        };
+
+        await tx.auditEvent.create({
+            data: {
+                action: 'RESOURCE_UPDATED',
+                actorUserId,
+                entityType: 'RESOURCE',
+                entityId: updatedResource.id,
+                details: { changes }
+            }
+        });
+
+        return updatedResource;
+    }, {
+        isolationLevel: 'Serializable'
+    });
 }
 
 
 export async function archiveResource(
     id: number,
-    scope: ResourceAccessScope
+    scope: ResourceAccessScope,
+    actorUserId: number
 ) {
     const managementFilter =
         buildResourceManagementFilter(scope);
@@ -174,21 +256,58 @@ export async function archiveResource(
         return null;
     }
 
-    const archivedResources =
-        await prisma.resource.updateManyAndReturn({
+    return prisma.$transaction(async (tx) => {
+        const resource = await tx.resource.findFirst({
             where: {
                 AND: [
                     { id },
                     managementFilter,
                     { status: { not: 'ARCHIVED' } }
                 ]
-            },
-            data: {
-                status: 'ARCHIVED'
             }
         });
 
-    return archivedResources[0] ?? null;
+        if (!resource) {
+            return null;
+        }
+
+        const archivedResources =
+            await tx.resource.updateManyAndReturn({
+                where: {
+                    AND: [
+                        { id },
+                        managementFilter,
+                        { status: { not: 'ARCHIVED' } }
+                    ]
+                },
+                data: {
+                    status: 'ARCHIVED'
+                }
+            });
+
+        const archivedResource = archivedResources[0];
+
+        if (!archivedResource) {
+            return null;
+        }
+
+        await tx.auditEvent.create({
+            data: {
+                action: 'RESOURCE_ARCHIVED',
+                actorUserId,
+                entityType: 'RESOURCE',
+                entityId: archivedResource.id,
+                details: {
+                    previousStatus: resource.status,
+                    newStatus: archivedResource.status
+                }
+            }
+        });
+
+        return archivedResource;
+    }, {
+        isolationLevel: 'Serializable'
+    });
 }
 
 function buildResourceManagementFilter(

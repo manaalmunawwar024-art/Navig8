@@ -25,7 +25,7 @@ export async function createResourceService(data: {
     universityId: number;
     facultyId?: number | null;
     departmentId?: number | null;
-}) {
+}, actorUserId: number) {
     const ownershipIsValid = await validateOrganizationHierarchy(
         data.universityId,
         data.facultyId,
@@ -36,26 +36,28 @@ export async function createResourceService(data: {
         return null;
     }
 
-    return createResource(data);
+    return createResource(data, actorUserId);
 }
 
 export function updateResourceService(
     id : number,
     scope: ResourceAccessScope,
+    actorUserId: number,
     data :{
         name?: string;
         type?: string;
         location?:string;
     }
 ){
-    return updateResource(id ,scope,  data);
+    return updateResource(id, scope, actorUserId, data);
 }
 
 export function archiveResourceService(
     id: number,
-    scope: ResourceAccessScope
+    scope: ResourceAccessScope,
+    actorUserId: number
 ) {
-    return archiveResource(id, scope);
+    return archiveResource(id, scope, actorUserId);
 }
 
 

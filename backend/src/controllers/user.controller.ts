@@ -179,6 +179,7 @@ export async function approvePendingRegistrationController(
     const registration = await reviewPendingRegistrationService(
         registrationId,
         scope,
+        user.id,
         'ACTIVE'
     );
 
@@ -233,6 +234,7 @@ export async function rejectPendingRegistrationController(
     const registration = await reviewPendingRegistrationService(
         registrationId,
         scope,
+        user.id,
         'REJECTED'
     );
 

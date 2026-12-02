@@ -194,7 +194,7 @@ export async function createResourceController(
         type: type.trim(),
         location: location.trim(),
         ...ownership
-    });
+    }, user.id);
 
     if (!resource) {
     return res.status(400).json({
@@ -284,6 +284,7 @@ export async function updateResourceController(
     const updatedResource = await updateResourceService(
         id,
         scope,
+        user.id,
         data
     );
 
@@ -334,7 +335,8 @@ export async function deletedResourceController(
 
     const archivedResource = await archiveResourceService(
         id,
-        scope
+        scope,
+        user.id
     );
 
     if (!archivedResource) {

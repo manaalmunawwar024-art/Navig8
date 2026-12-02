@@ -8,6 +8,7 @@ import facultyRoutes from './routes/faculty.routes'
 import departmentRoutes from './routes/department.routes';
 import userRoutes from './routes/user.routes';
 import authRoutes from './routes/auth.routes';
+import auditRoutes from './routes/audit.routes';
 import express from 'express';
 import { errorHandler } from './middleware/error.middleware';
 import { createFacultyController } from './controllers/faculty.controller';
@@ -57,6 +58,7 @@ app.use('/api/v1/faculties', facultyRoutes);
 app.use('/api/v1/departments', departmentRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/audit', auditRoutes);
 
 
 
